@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "process-all": "node process-all-travel-data.js"
+    "process-all": "node process-all-travel-data.js",
+    "build-routes": "node build-routes.js"
   },
   "dependencies": {
     "cloudinary": "^2.5.1",

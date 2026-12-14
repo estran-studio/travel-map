@@ -25,3 +25,5 @@ vite.config.ts.timestamp-*
 
 data/
 travel-index.json
+scripts/.route-cache.json
+

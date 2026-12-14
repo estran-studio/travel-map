@@ -4,7 +4,7 @@
 	import type { GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { getPhotoUrl } from './imageUtils';
-	import { routeSegments, type Story } from './travel';
+	import { routeCoordinates, type Story } from './travel';
 
 	interface Props {
 		story: Story;
@@ -44,7 +44,7 @@
 			features: s.chapters.map((chapter) => ({
 				type: 'Feature',
 				properties: { chapter: chapter.index, color: chapter.color },
-				geometry: { type: 'MultiLineString', coordinates: routeSegments(chapter.itinerary) }
+				geometry: { type: 'LineString', coordinates: routeCoordinates(chapter.itinerary) }
 			}))
 		};
 	}

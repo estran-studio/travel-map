@@ -105,34 +105,6 @@ export function routeCoordinates(itinerary: Itinerary): LngLat[] {
 	return [];
 }
 
-const EARTH_RADIUS_KM = 6371;
-/** A hop longer than this between two consecutive route points is a gap, not a road. */
-const ROUTE_GAP_KM = 500;
-
-function distanceKm([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
-	const rad = Math.PI / 180;
-	const a =
-		Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
-		Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
-	return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
-}
-
-/** The route cut wherever two consecutive points are too far apart; lone points are dropped. */
-export function routeSegments(itinerary: Itinerary): LngLat[][] {
-	const segments: LngLat[][] = [];
-	let current: LngLat[] = [];
-	for (const point of routeCoordinates(itinerary)) {
-		const last = current.at(-1);
-		if (last && distanceKm(last, point) > ROUTE_GAP_KM) {
-			if (current.length > 1) segments.push(current);
-			current = [];
-		}
-		current.push(point);
-	}
-	if (current.length > 1) segments.push(current);
-	return segments;
-}
-
 function boundsOf(points: LngLat[]): LngLatBoundsLike {
 	let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
 	for (const [lng, lat] of points) {

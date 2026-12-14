@@ -93,7 +93,7 @@
 	</header>
 
 	<div
-		class="relative min-h-0 flex-1 touch-pan-y select-none"
+		class="relative min-h-0 flex-1 touch-pan-y overflow-hidden select-none"
 		role="presentation"
 		onpointerdown={(e) => (swipe = { x: e.clientX, y: e.clientY })}
 		onpointerup={onPointerUp}

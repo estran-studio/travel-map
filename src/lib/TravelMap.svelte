@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import maplibregl, { type GeoJSONSource, type LngLatBoundsLike } from 'maplibre-gl';
+	import type maplibregl from 'maplibre-gl';
+	import type { GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { getPhotoUrl } from './imageUtils';
-	import { routeCoordinates, type Story } from './travel';
+	import { routeSegments, type Story } from './travel';
 
 	interface Props {
 		story: Story;
@@ -21,6 +22,8 @@
 	const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 	const CLUSTER_MAX_ZOOM = 16;
 
+	// MapLibre is large: it is fetched on mount so the journal can paint before it arrives.
+	let gl: typeof maplibregl;
 	let container: HTMLDivElement;
 	let map = $state.raw<maplibregl.Map | null>(null);
 	let appliedFocus: LngLatBoundsLike | null = null;
@@ -41,7 +44,7 @@
 			features: s.chapters.map((chapter) => ({
 				type: 'Feature',
 				properties: { chapter: chapter.index, color: chapter.color },
-				geometry: { type: 'LineString', coordinates: routeCoordinates(chapter.itinerary) }
+				geometry: { type: 'MultiLineString', coordinates: routeSegments(chapter.itinerary) }
 			}))
 		};
 	}
@@ -163,7 +166,7 @@
 		const element = document.createElement('div');
 		element.className = 'photo-pin-anchor';
 		element.append(button);
-		return new maplibregl.Marker({ element, anchor: 'center' }).setLngLat(coordinates).addTo(m);
+		return new gl.Marker({ element, anchor: 'center' }).setLngLat(coordinates).addTo(m);
 	}
 
 	/** Keeps one HTML marker per visible cluster or photo, reusing existing ones. */
@@ -182,28 +185,38 @@
 	}
 
 	onMount(() => {
-		const m = new maplibregl.Map({
-			container,
-			style: MAP_STYLE,
-			bounds: focus,
-			fitBoundsOptions: { padding: fitPadding() },
-			attributionControl: { compact: true },
-			dragRotate: false,
-			pitchWithRotate: false
+		let m: maplibregl.Map | undefined;
+		let disposed = false;
+		import('maplibre-gl').then((module) => {
+			if (disposed) return;
+			gl = module.default;
+			m = new gl.Map({
+				container,
+				style: MAP_STYLE,
+				bounds: focus,
+				fitBoundsOptions: { padding: fitPadding() },
+				attributionControl: { compact: true },
+				dragRotate: false,
+				pitchWithRotate: false
+			});
+			const loaded = m;
+			loaded.touchZoomRotate.disableRotation();
+			loaded.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
+			loaded.on('load', () => {
+				// The compact attribution starts expanded; keep it folded behind its (i) button.
+				container
+					.querySelector('.maplibregl-compact-show')
+					?.classList.remove('maplibregl-compact-show');
+				addLayers(loaded);
+				loaded.on('render', () => syncMarkers(loaded));
+				appliedFocus = focus;
+				map = loaded;
+			});
 		});
-		m.touchZoomRotate.disableRotation();
-		m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-		m.on('load', () => {
-			// The compact attribution starts expanded; keep it folded behind its (i) button.
-			container
-				.querySelector('.maplibregl-compact-show')
-				?.classList.remove('maplibregl-compact-show');
-			addLayers(m);
-			m.on('render', () => syncMarkers(m));
-			appliedFocus = focus;
-			map = m;
-		});
-		return () => m.remove();
+		return () => {
+			disposed = true;
+			m?.remove();
+		};
 	});
 
 	$effect(() => {
@@ -242,7 +255,7 @@
 		if (!pin) {
 			const element = document.createElement('div');
 			element.className = 'photo-locator';
-			pin = new maplibregl.Marker({ element, anchor: 'center' });
+			pin = new gl.Marker({ element, anchor: 'center' });
 		}
 		pin.getElement().style.setProperty('--pin-color', story.chapters[ref.chapter].color);
 		pin.setLngLat([ref.photo.position.longitude, ref.photo.position.latitude]).addTo(map);

@@ -27,7 +27,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** Index of the photo open in the viewer. */
+			photo?: number;
+		}
 		// interface Platform {}
 	}
 }

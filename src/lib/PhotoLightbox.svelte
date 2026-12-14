@@ -18,7 +18,31 @@
 	let loadedIndex = $state(-1);
 	let closeButton: HTMLButtonElement;
 	let filmstrip: HTMLDivElement;
+	let dialog: HTMLDivElement;
+	let image = $state<HTMLImageElement>();
 	let swipe: { x: number; y: number } | null = null;
+	let lastTap = { time: 0, x: 0, y: 0 };
+
+	const ZOOM = 2.5;
+	/** Magnified photo: `pan` is the translation, applied before scaling around the photo's center. */
+	let zoomed = $state(false);
+	let pan = $state({ x: 0, y: 0 });
+	let dragged = $state(false);
+
+	/** Zooms in around a screen point (or the photo center), or back out. */
+	function toggleZoom(at?: { x: number; y: number }) {
+		if (zoomed || !image) {
+			zoomed = false;
+			pan = { x: 0, y: 0 };
+			return;
+		}
+		const rect = image.getBoundingClientRect();
+		const dx = at ? at.x - (rect.left + rect.width / 2) : 0;
+		const dy = at ? at.y - (rect.top + rect.height / 2) : 0;
+		// Keeps the tapped point under the finger.
+		pan = { x: dx * (1 - ZOOM), y: dy * (1 - ZOOM) };
+		zoomed = true;
+	}
 
 	function go(delta: number) {
 		const next = index + delta;
@@ -29,8 +53,36 @@
 		if (event.key === 'ArrowRight') go(1);
 		else if (event.key === 'ArrowLeft') go(-1);
 		else if (event.key === 'Escape') onClose();
-		else return;
+		else if (event.key === 'Tab') {
+			if (!wrapFocus(event.shiftKey)) return;
+		} else return;
 		event.preventDefault();
+	}
+
+	/** Keeps Tab inside the viewer: at either end, wraps to the other. Returns whether it did. */
+	function wrapFocus(backwards: boolean): boolean {
+		const focusable = [...dialog.querySelectorAll<HTMLElement>('button')];
+		const first = focusable[0];
+		const last = focusable.at(-1)!;
+		const active = document.activeElement;
+		if (backwards && (active === first || !dialog.contains(active))) last.focus();
+		else if (!backwards && active === last) first.focus();
+		else return false;
+		return true;
+	}
+
+	function onPointerDown(event: PointerEvent) {
+		swipe = { x: event.clientX, y: event.clientY };
+		dragged = false;
+	}
+
+	function onPointerMove(event: PointerEvent) {
+		if (!swipe || !zoomed) return;
+		const dx = event.clientX - swipe.x;
+		const dy = event.clientY - swipe.y;
+		if (Math.abs(dx) + Math.abs(dy) > 6) dragged = true;
+		pan = { x: pan.x + dx, y: pan.y + dy };
+		swipe = { x: event.clientX, y: event.clientY };
 	}
 
 	function onPointerUp(event: PointerEvent) {
@@ -38,12 +90,42 @@
 		const dx = event.clientX - swipe.x;
 		const dy = event.clientY - swipe.y;
 		swipe = null;
-		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-		else if (Math.abs(dx) < 6 && Math.abs(dy) < 6 && event.target === event.currentTarget)
-			onClose();
+		if (zoomed) {
+			if (!dragged) toggleZoom();
+			return;
+		}
+		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return go(dx < 0 ? 1 : -1);
+		if (Math.abs(dx) >= 6 || Math.abs(dy) >= 6) return;
+
+		const rect = image?.getBoundingClientRect();
+		const onPhoto =
+			rect &&
+			event.clientX >= rect.left &&
+			event.clientX <= rect.right &&
+			event.clientY >= rect.top &&
+			event.clientY <= rect.bottom;
+		if (!onPhoto) return onClose();
+
+		// Double tap / double click zooms.
+		const now = event.timeStamp;
+		const again =
+			now - lastTap.time < 320 &&
+			Math.abs(event.clientX - lastTap.x) < 30 &&
+			Math.abs(event.clientY - lastTap.y) < 30;
+		lastTap = again
+			? { time: 0, x: 0, y: 0 }
+			: { time: now, x: event.clientX, y: event.clientY };
+		if (again) toggleZoom({ x: event.clientX, y: event.clientY });
 	}
 
 	$effect(() => closeButton.focus());
+
+	// Each photo opens fitted to the screen.
+	$effect(() => {
+		index;
+		zoomed = false;
+		pan = { x: 0, y: 0 };
+	});
 
 	// Warm the cache for the neighbours so stepping through feels instant.
 	$effect(() => {
@@ -66,6 +148,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div
+	bind:this={dialog}
 	class="fixed inset-0 z-50 flex flex-col bg-[#0b0b0d] text-zinc-100"
 	role="dialog"
 	aria-modal="true"
@@ -79,6 +162,18 @@
 			<span class="text-zinc-400">· {formatDay(ref.day.key)} · {formatTime(ref.photo.date)}</span>
 		</div>
 		<span class="text-xs text-zinc-500 tabular-nums">{index + 1} / {story.photos.length}</span>
+		<button
+			type="button"
+			class="rounded-full p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+			aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
+			aria-pressed={zoomed}
+			onclick={() => toggleZoom()}
+		>
+			<svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+				<circle cx="11" cy="11" r="7" />
+				<path stroke-linecap="round" d="m20 20-4-4M11 8v6M8 11h6" />
+			</svg>
+		</button>
 		<button
 			bind:this={closeButton}
 			type="button"
@@ -95,7 +190,8 @@
 	<div
 		class="relative min-h-0 flex-1 touch-pan-y overflow-hidden select-none"
 		role="presentation"
-		onpointerdown={(e) => (swipe = { x: e.clientX, y: e.clientY })}
+		onpointerdown={onPointerDown}
+		onpointermove={onPointerMove}
 		onpointerup={onPointerUp}
 	>
 		{#key index}
@@ -105,11 +201,14 @@
 				in:fade={{ duration: 200 }}
 			>
 				<img
+					bind:this={image}
 					srcset={getPhotoSrcSet(ref.photo)}
 					sizes="100vw"
 					src={getPhotoUrl(ref.photo, 'large')}
-					alt={ref.photo.description || ''}
-					class="max-h-full max-w-full rounded-sm object-contain shadow-2xl transition-opacity duration-300 {loadedIndex ===
+					alt={ref.photo.description || `Photo du ${formatDay(ref.day.key)}`}
+					style:transform="translate({pan.x}px, {pan.y}px) scale({zoomed ? ZOOM : 1})"
+					style:transition={dragged && zoomed ? 'opacity 300ms' : undefined}
+					class="max-h-full max-w-full rounded-sm object-contain shadow-2xl transition-[opacity,transform] duration-300 {loadedIndex ===
 					shown
 						? 'opacity-100'
 						: 'opacity-0'}"

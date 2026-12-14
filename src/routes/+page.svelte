@@ -31,6 +31,10 @@
 	});
 </script>
 
+<svelte:head>
+	<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+</svelte:head>
+
 <div class="container mx-auto p-4">
 	<header class="text-center my-8">
 		<h1 class="h1">{__APP_CONFIG__.title}</h1>

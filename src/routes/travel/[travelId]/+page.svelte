@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { pushState, replaceState } from '$app/navigation';
 	import type { LngLatBoundsLike } from 'maplibre-gl';
 	import TravelMap from '$lib/TravelMap.svelte';
 	import Journal from '$lib/Journal.svelte';
@@ -17,7 +18,11 @@
 
 	let activeDay = $state.raw<Day | null>(null);
 	let focus = $state.raw<LngLatBoundsLike>([0, 0, 0, 0]);
-	let lightbox = $state<number | null>(null);
+	// The open photo lives in the history entry (`page.state`) so Back closes the viewer;
+	// `linkedPhoto` covers a page opened straight on a shared `?photo=` link.
+	let linkedPhoto = $state<number | null>(null);
+	let pushedViewer = false;
+	const lightbox = $derived<number | null>(page.state.photo ?? linkedPhoto);
 	let hovered = $state<number | null>(null);
 	let journal = $state<Journal>();
 	let focusTimer: ReturnType<typeof setTimeout>;
@@ -33,14 +38,42 @@
 		focusTimer = setTimeout(() => (focus = day?.bounds ?? story!.bounds), 250);
 	}
 
+	/** Current URL with the year and photo reflected in the query string. */
+	function shareUrl(photo: number | null): string {
+		const url = new URL(page.url);
+		if (year === null) url.searchParams.delete('year');
+		else url.searchParams.set('year', String(year));
+		if (photo === null) url.searchParams.delete('photo');
+		else url.searchParams.set('photo', String(photo));
+		return url.href;
+	}
+
+	function openPhoto(index: number) {
+		if (lightbox === null) {
+			pushState(shareUrl(index), { photo: index });
+			pushedViewer = true;
+		} else {
+			// Browsing inside the viewer must not stack history entries: Back closes it.
+			replaceState(shareUrl(index), { photo: index });
+		}
+	}
+
 	function closeLightbox() {
 		const last = lightbox!;
-		lightbox = null;
+		if (pushedViewer && page.state.photo !== undefined) {
+			history.back();
+		} else {
+			linkedPhoto = null;
+			replaceState(shareUrl(null), {});
+		}
+		pushedViewer = false;
 		journal?.reveal(last);
 	}
 
 	function onYear(next: number | null) {
 		year = next;
+		linkedPhoto = null;
+		replaceState(shareUrl(null), {});
 		activeDay = null;
 		hovered = null;
 		clearTimeout(focusTimer);
@@ -50,6 +83,10 @@
 	onMount(async () => {
 		try {
 			travel = await loadTravel(page.params.travelId!);
+			const wanted = Number(page.url.searchParams.get('year'));
+			if (years.includes(wanted)) year = wanted;
+			const photo = page.url.searchParams.get('photo');
+			if (photo !== null && story!.photos[Number(photo)]) linkedPhoto = Number(photo);
 			focus = story!.bounds;
 		} catch (err) {
 			console.error('Error loading travel data:', err);
@@ -77,7 +114,7 @@
 				{focus}
 				{activeChapter}
 				highlight={lightbox ?? hovered}
-				onOpenPhoto={(i) => (lightbox = i)}
+				onOpenPhoto={openPhoto}
 			/>
 		</div>
 		<aside
@@ -92,7 +129,7 @@
 					{onYear}
 					{activeDay}
 					{onActiveDay}
-					onOpenPhoto={(i) => (lightbox = i)}
+					onOpenPhoto={openPhoto}
 					onHoverPhoto={(i) => (hovered = i)}
 				/>
 			{/key}
@@ -104,7 +141,7 @@
 	<PhotoLightbox
 		{story}
 		index={lightbox}
-		onNavigate={(i) => (lightbox = i)}
+		onNavigate={openPhoto}
 		onClose={closeLightbox}
 	/>
 {/if}

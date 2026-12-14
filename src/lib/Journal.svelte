@@ -19,6 +19,7 @@
 		$props();
 
 	let scroller: HTMLDivElement;
+	let chapterNav: HTMLElement;
 	const { travel, chapters, photos } = story;
 
 	/** Scrolls the photo into view, e.g. after browsing to it in the lightbox. */
@@ -46,6 +47,17 @@
 		if (inLastRow && rest % 3 === 2) return { cls: 'col-span-3 aspect-[4/3]', size: 'medium' };
 		return { cls: 'col-span-2 aspect-square', size: 'thumbnail' };
 	}
+
+	// Keep the current chapter's chip in view. Scrolling the nav itself, not scrollIntoView,
+	// so the journal does not move vertically.
+	$effect(() => {
+		const chip = chapterNav.querySelector<HTMLElement>(`[data-chip="${activeDay?.chapter}"]`);
+		if (!chip) return;
+		chapterNav.scrollTo({
+			left: chip.offsetLeft - (chapterNav.clientWidth - chip.offsetWidth) / 2,
+			behavior: 'smooth'
+		});
+	});
 
 	$effect(() => {
 		// A thin reading line near the top of the panel decides which day is "current".
@@ -99,12 +111,14 @@
 	</header>
 
 	<nav
+		bind:this={chapterNav}
 		class="sticky top-0 z-10 flex gap-2 overflow-x-auto border-y border-white/5 bg-[#101114]/90 px-4 py-2.5 backdrop-blur [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
 		aria-label="Chapters"
 	>
 		{#each chapters as chapter (chapter.index)}
 			<button
 				type="button"
+				data-chip={chapter.index}
 				class="flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors {activeDay?.chapter ===
 				chapter.index
 					? 'bg-white/12 text-zinc-50'
@@ -169,7 +183,7 @@
 							>
 								<img
 									src={getPhotoUrl(ref.photo, size)}
-									alt={ref.photo.description || ''}
+									alt={ref.photo.description || `Photo du ${formatDay(day.key)}`}
 									loading="lazy"
 									decoding="async"
 									class="h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.03]"

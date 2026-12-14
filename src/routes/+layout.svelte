@@ -7,7 +7,6 @@
 </script>
 
 <svelte:head>
-	<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
 	<title>{__APP_CONFIG__.title}</title>
 	<link rel="icon" href={getFaviconUrl()} />
 </svelte:head>

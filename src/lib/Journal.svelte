@@ -99,7 +99,7 @@
 	</header>
 
 	<nav
-		class="sticky top-0 z-10 flex gap-2 overflow-x-auto border-y border-white/5 bg-[#101114]/90 px-4 py-2.5 backdrop-blur [scrollbar-width:none]"
+		class="sticky top-0 z-10 flex gap-2 overflow-x-auto border-y border-white/5 bg-[#101114]/90 px-4 py-2.5 backdrop-blur [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]"
 		aria-label="Chapters"
 	>
 		{#each chapters as chapter (chapter.index)}

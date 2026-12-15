@@ -4,10 +4,8 @@
 
 	interface Props {
 		story: Story;
-		/** Years that can be picked, and the one currently shown (`null` = all). */
-		years: number[];
+		/** Year currently shown (`null` = all); picked in the options drawer. */
 		year: number | null;
-		onYear: (year: number | null) => void;
 		activeDay: Day | null;
 		/** Called with the day crossing the reading line, or `null` while the intro is in view. */
 		onActiveDay: (day: Day | null) => void;
@@ -15,7 +13,7 @@
 		onHoverPhoto: (index: number | null) => void;
 	}
 
-	let { story, years, year, onYear, activeDay, onActiveDay, onOpenPhoto, onHoverPhoto }: Props =
+	let { story, year, activeDay, onActiveDay, onOpenPhoto, onHoverPhoto }: Props =
 		$props();
 
 	let scroller: HTMLDivElement;
@@ -85,28 +83,11 @@
 			{formatRange(story.startDate, story.endDate)}
 		</p>
 		<p class="mt-1 text-sm text-zinc-500">
-			{chapters.length} chapter{chapters.length > 1 ? 's' : ''} · {story.days.length} days ·
-			{photos.length} photos
+			{#if year !== null}{year} · {/if}{chapters.length} chapter{chapters.length > 1 ? 's' : ''} · {story.days.length}
+			days · {photos.length} photos
 		</p>
 		{#if travel.description}
 			<p class="mt-4 text-[15px] leading-relaxed text-zinc-300">{travel.description}</p>
-		{/if}
-		{#if years.length > 1}
-			<div class="mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Year">
-				{#each [null, ...years] as option (option)}
-					<button
-						type="button"
-						class="rounded-full border px-3 py-1 text-xs font-medium tabular-nums transition-colors {year ===
-						option
-							? 'border-white/80 bg-white text-zinc-900'
-							: 'border-white/10 text-zinc-400 hover:border-white/30 hover:text-zinc-100'}"
-						aria-pressed={year === option}
-						onclick={() => onYear(option)}
-					>
-						{option ?? 'All'}
-					</button>
-				{/each}
-			</div>
 		{/if}
 	</header>
 
@@ -183,7 +164,7 @@
 							>
 								<img
 									src={getPhotoUrl(ref.photo, size)}
-									alt={ref.photo.description || `Photo du ${formatDay(day.key)}`}
+									alt={ref.photo.description || `Photo from ${formatDay(day.key)}`}
 									loading="lazy"
 									decoding="async"
 									class="h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.03]"

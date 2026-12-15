@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type maplibregl from 'maplibre-gl';
-	import type { GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
+	import type { GeoJSONSource, LngLatBoundsLike, PaddingOptions } from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { getPhotoUrl } from './imageUtils';
 	import { routeCoordinates, type Story } from './travel';
@@ -14,10 +14,15 @@
 		activeChapter: number | null;
 		/** Photo whose location is pinpointed. */
 		highlight: number | null;
+		showPhotos: boolean;
+		showRoutes: boolean;
+		/** Pixels at the left/bottom covered by panels: the view is framed in what remains. */
+		inset: { left: number; bottom: number };
 		onOpenPhoto: (index: number) => void;
 	}
 
-	let { story, focus, activeChapter, highlight, onOpenPhoto }: Props = $props();
+	let { story, focus, activeChapter, highlight, showPhotos, showRoutes, inset, onOpenPhoto }: Props =
+		$props();
 
 	const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 	const CLUSTER_MAX_ZOOM = 16;
@@ -31,8 +36,15 @@
 	let markers = new Map<string, maplibregl.Marker>();
 	let pin: maplibregl.Marker | null = null;
 
-	const fitPadding = () =>
-		Math.round(Math.min(80, container.clientWidth * 0.1, container.clientHeight * 0.15));
+	/** Breathing room around the framed area, plus whatever panels cover. */
+	function fitPadding(): PaddingOptions {
+		const { clientWidth: w, clientHeight: h } = container;
+		const base = Math.round(Math.min(80, w * 0.1, h * 0.15));
+		// Never let the panels squeeze the free area below 40% of the map.
+		const left = Math.min(inset.left, w * 0.6) + base;
+		const bottom = Math.min(inset.bottom, h * 0.6) + base;
+		return { top: base, right: base, bottom, left };
+	}
 
 	function routeOpacity(chapter: number | null): maplibregl.ExpressionSpecification | number {
 		return chapter === null ? 0.9 : ['case', ['==', ['get', 'chapter'], chapter], 1, 0.2];
@@ -226,6 +238,26 @@
 		map.fitBounds(target, { padding: fitPadding(), maxZoom: 10, duration: 1100 });
 	});
 
+	// Opening or closing a panel re-frames the current area in the space left over.
+	let appliedInset = `${inset.left},${inset.bottom}`;
+	$effect(() => {
+		const key = `${inset.left},${inset.bottom}`;
+		if (!map || key === appliedInset) return;
+		appliedInset = key;
+		if (appliedFocus) map.fitBounds(appliedFocus, { padding: fitPadding(), maxZoom: 10, duration: 450 });
+	});
+
+	$effect(() => {
+		const visibility = showRoutes ? 'visible' : 'none';
+		if (!map) return;
+		map.setLayoutProperty('route-casing', 'visibility', visibility);
+		map.setLayoutProperty('route-line', 'visibility', visibility);
+	});
+
+	$effect(() => {
+		container.classList.toggle('hide-pins', !showPhotos);
+	});
+
 	// A new story (e.g. another year selected) replaces the routes and photos; photo indices
 	// change with it, so every marker is rebuilt.
 	$effect(() => {
@@ -278,6 +310,10 @@
 			0 6px 16px rgb(0 0 0 / 0.3);
 		cursor: pointer;
 		transition: transform 0.15s ease;
+	}
+
+	:global(.hide-pins .photo-pin-anchor) {
+		display: none;
 	}
 
 	:global(.photo-pin-anchor:hover),

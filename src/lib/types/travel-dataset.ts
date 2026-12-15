@@ -46,7 +46,7 @@ export interface Itinerary {
       latitude: number;
       longitude: number;
     };
-    path?: Array<{ latitude: number; longitude: number; date: string }>;
+    path?: Array<{ latitude: number; longitude: number; date?: string }>;
   };
   startDate: string; // ISO 8601, when this itinerary started
   endDate?: string;  // ISO 8601, when this itinerary ended

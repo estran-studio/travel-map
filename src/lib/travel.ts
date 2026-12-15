@@ -128,11 +128,40 @@ export function travelYears(travel: Travel): number[] {
 	return [...new Set(travel.itineraries.map(startYear))].sort((a, b) => a - b);
 }
 
+/** What the options drawer lists: every itinerary of the travel, shown or not. */
+export interface ChapterSummary {
+	id: string;
+	name: string;
+	year: number;
+	color: string;
+	photoCount: number;
+}
+
+const photosOf = (itinerary: Itinerary): Photo[] =>
+	[...(itinerary.photoClusters ?? []).flatMap((c) => c.photos), ...(itinerary.independentPhotos ?? [])].filter(
+		(photo) => photo.position
+	);
+
+export function chapterSummaries(travel: Travel): ChapterSummary[] {
+	return travel.itineraries.map((itinerary, position) => ({
+		id: itinerary.id,
+		name: itinerary.name || itinerary.id,
+		year: startYear(itinerary),
+		color: chapterColors[position % chapterColors.length],
+		photoCount: photosOf(itinerary).length
+	}));
+}
+
 /**
  * Flattens a travel into chapters (itineraries) → days → photos, in chronological order.
- * With `year`, only itineraries started that year are kept; colors stay tied to the itinerary.
+ * With `year`, only itineraries started that year are kept; `hidden` itinerary ids are left
+ * out. Colors stay tied to the itinerary.
  */
-export function buildStory(travel: Travel, year: number | null = null): Story {
+export function buildStory(
+	travel: Travel,
+	year: number | null = null,
+	hidden: ReadonlySet<string> = new Set()
+): Story {
 	const photos: PhotoRef[] = [];
 	const days: Day[] = [];
 	const chapters: Chapter[] = [];
@@ -140,13 +169,9 @@ export function buildStory(travel: Travel, year: number | null = null): Story {
 
 	travel.itineraries.forEach((itinerary, position) => {
 		if (year !== null && startYear(itinerary) !== year) return;
+		if (hidden.has(itinerary.id)) return;
 		const chapter = chapters.length;
-		const list = [
-			...(itinerary.photoClusters ?? []).flatMap((cluster) => cluster.photos),
-			...(itinerary.independentPhotos ?? [])
-		]
-			.filter((photo) => photo.position)
-			.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+		const list = photosOf(itinerary).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
 
 		const chapterDays: Day[] = [];
 		for (const photo of list) {

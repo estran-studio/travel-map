@@ -205,7 +205,7 @@
 					srcset={getPhotoSrcSet(ref.photo)}
 					sizes="100vw"
 					src={getPhotoUrl(ref.photo, 'large')}
-					alt={ref.photo.description || `Photo du ${formatDay(ref.day.key)}`}
+					alt={ref.photo.description || `Photo from ${formatDay(ref.day.key)}`}
 					style:transform="translate({pan.x}px, {pan.y}px) scale({zoomed ? ZOOM : 1})"
 					style:transition={dragged && zoomed ? 'opacity 300ms' : undefined}
 					class="max-h-full max-w-full rounded-sm object-contain shadow-2xl transition-[opacity,transform] duration-300 {loadedIndex ===

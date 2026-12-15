@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "process-all": "node process-all-travel-data.js",
-    "build-routes": "node build-routes.js"
+    "build-routes": "node build-routes.js",
+    "fix-photo-positions": "node fix-photo-positions.js"
   },
   "dependencies": {
     "cloudinary": "^2.5.1",
